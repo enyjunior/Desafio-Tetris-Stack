@@ -1,0 +1,232 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+#define TAM_FILA 5
+#define TAM_PILHA 3
+
+// Estrutura que representa uma peça
+typedef struct {
+    char nome; // Tipo da peça ('I', 'O', 'T', 'L')
+    int id;    // Identificador único
+} Peca;
+
+// Estrutura da fila circular
+typedef struct {
+    Peca itens[TAM_FILA];
+    int frente;
+    int tras;
+    int qtd;
+} Fila;
+
+// Estrutura da pilha
+typedef struct {
+    Peca itens[TAM_PILHA];
+    int topo;
+} Pilha;
+
+// ---------- Funções utilitárias ----------
+char gerarTipoPeca() {
+    char tipos[] = {'I', 'O', 'T', 'L'};
+    return tipos[rand() % 4];
+}
+
+// Gera uma nova peça com tipo aleatório e ID único
+Peca gerarPeca(int *contadorID) {
+    Peca nova;
+    nova.nome = gerarTipoPeca();
+    nova.id = (*contadorID)++;
+    return nova;
+}
+
+// ---------- Funções da fila ----------
+void inicializarFila(Fila *f) {
+    f->frente = 0;
+    f->tras = -1;
+    f->qtd = 0;
+}
+
+int filaVazia(Fila *f) {
+    return f->qtd == 0;
+}
+
+int filaCheia(Fila *f) {
+    return f->qtd == TAM_FILA;
+}
+
+void enfileirar(Fila *f, Peca p) {
+    if (filaCheia(f)) return;
+    f->tras = (f->tras + 1) % TAM_FILA;
+    f->itens[f->tras] = p;
+    f->qtd++;
+}
+
+Peca desenfileirar(Fila *f) {
+    Peca p = {' ', -1};
+    if (filaVazia(f)) return p;
+    p = f->itens[f->frente];
+    f->frente = (f->frente + 1) % TAM_FILA;
+    f->qtd--;
+    return p;
+}
+
+// ---------- Funções da pilha ----------
+void inicializarPilha(Pilha *p) {
+    p->topo = -1;
+}
+
+int pilhaVazia(Pilha *p) {
+    return p->topo == -1;
+}
+
+int pilhaCheia(Pilha *p) {
+    return p->topo == TAM_PILHA - 1;
+}
+
+void empilhar(Pilha *p, Peca nova) {
+    if (pilhaCheia(p)) return;
+    p->itens[++p->topo] = nova;
+}
+
+Peca desempilhar(Pilha *p) {
+    Peca pecaVazia = {' ', -1};
+    if (pilhaVazia(p)) return pecaVazia;
+    return p->itens[p->topo--];
+}
+
+// ---------- Operações de exibição ----------
+void exibirEstado(Fila *f, Pilha *p) {
+    printf("\n=== Estado atual ===\n");
+    printf("Fila de peças\t");
+    int i, idx;
+    for (i = 0, idx = f->frente; i < f->qtd; i++) {
+        printf("[%c %d] ", f->itens[idx].nome, f->itens[idx].id);
+        idx = (idx + 1) % TAM_FILA;
+    }
+    printf("\nPilha de reserva (Topo -> base): ");
+    for (i = p->topo; i >= 0; i--) {
+        printf("[%c %d] ", p->itens[i].nome, p->itens[i].id);
+    }
+    printf("\n====================\n");
+}
+
+// ---------- Operações principais ----------
+void jogarPeca(Fila *fila, int *contador) {
+    if (filaVazia(fila)) {
+        printf("Fila vazia! Nenhuma peça para jogar.\n");
+        return;
+    }
+    Peca usada = desenfileirar(fila);
+    printf("Peça jogada: [%c %d]\n", usada.nome, usada.id);
+
+    // Gerar nova peça para manter fila cheia
+    if (!filaCheia(fila)) {
+        Peca nova = gerarPeca(contador);
+        enfileirar(fila, nova);
+    }
+}
+
+void reservarPeca(Fila *fila, Pilha *pilha, int *contador) {
+    if (filaVazia(fila)) {
+        printf("Fila vazia! Não há peça para reservar.\n");
+        return;
+    }
+    if (pilhaCheia(pilha)) {
+        printf("Pilha cheia! Não é possível reservar.\n");
+        return;
+    }
+    Peca reservada = desenfileirar(fila);
+    empilhar(pilha, reservada);
+    printf("Peça [%c %d] enviada para reserva.\n", reservada.nome, reservada.id);
+
+    // Gerar nova peça para manter fila cheia
+    if (!filaCheia(fila)) {
+        Peca nova = gerarPeca(contador);
+        enfileirar(fila, nova);
+    }
+}
+
+void usarPecaReservada(Pilha *pilha) {
+    if (pilhaVazia(pilha)) {
+        printf("Pilha vazia! Nenhuma peça para usar.\n");
+        return;
+    }
+    Peca usada = desempilhar(pilha);
+    printf("Peça reservada usada: [%c %d]\n", usada.nome, usada.id);
+}
+
+void trocarPecaAtual(Fila *fila, Pilha *pilha) {
+    if (filaVazia(fila) || pilhaVazia(pilha)) {
+        printf("Impossível trocar: uma das estruturas está vazia.\n");
+        return;
+    }
+
+    int idxFrente = fila->frente;
+    int idxTopo = pilha->topo;
+
+    Peca temp = fila->itens[idxFrente];
+    fila->itens[idxFrente] = pilha->itens[idxTopo];
+    pilha->itens[idxTopo] = temp;
+
+    printf("Troca entre a peça da frente da fila e o topo da pilha realizada!\n");
+}
+
+void trocaMultipla(Fila *fila, Pilha *pilha) {
+    if (fila->qtd < 3 || pilha->topo < 2) {
+        printf("Impossível realizar troca múltipla: estruturas insuficientes.\n");
+        return;
+    }
+
+    for (int i = 0; i < 3; i++) {
+        int idxFila = (fila->frente + i) % TAM_FILA;
+        Peca temp = fila->itens[idxFila];
+        fila->itens[idxFila] = pilha->itens[pilha->topo - i];
+        pilha->itens[pilha->topo - i] = temp;
+    }
+
+    printf("Troca múltipla (3 peças) realizada!\n");
+}
+
+// ---------- Programa principal ----------
+int main() {
+    srand(time(NULL));
+    Fila fila;
+    Pilha pilha;
+    int contadorID = 0;
+
+    inicializarFila(&fila);
+    inicializarPilha(&pilha);
+
+    // Inicializar fila com 5 peças
+    for (int i = 0; i < TAM_FILA; i++) {
+        Peca nova = gerarPeca(&contadorID);
+        enfileirar(&fila, nova);
+    }
+
+    int opcao;
+    do {
+        exibirEstado(&fila, &pilha);
+        printf("\nCódigo\tAção\n");
+        printf("1\tJogar peça da frente da fila\n");
+        printf("2\tEnviar peça da fila para a pilha de reserva\n");
+        printf("3\tUsar peça da pilha de reserva\n");
+        printf("4\tTrocar peça da frente da fila com o topo da pilha\n");
+        printf("5\tTrocar os 3 primeiros da fila com as 3 peças da pilha\n");
+        printf("0\tSair\n");
+        printf("Opção escolhida: ");
+        scanf("%d", &opcao);
+        printf("\n");
+
+        switch (opcao) {
+            case 1: jogarPeca(&fila, &contadorID); break;
+            case 2: reservarPeca(&fila, &pilha, &contadorID); break;
+            case 3: usarPecaReservada(&pilha); break;
+            case 4: trocarPecaAtual(&fila, &pilha); break;
+            case 5: trocaMultipla(&fila, &pilha); break;
+            case 0: printf("Encerrando o programa...\n"); break;
+            default: printf("Opção inválida!\n");
+        }
+    } while (opcao != 0);
+
+    return 0;
+}
